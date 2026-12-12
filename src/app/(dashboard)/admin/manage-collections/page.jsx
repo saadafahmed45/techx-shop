@@ -13,6 +13,7 @@ import {
   useAdminCollections,
   useAdminProducts,
   useDeleteCollection,
+  clearShopSessionCache,
 } from "@/lib/admin-hooks";
 
 const ManageCollections = () => {
@@ -222,8 +223,8 @@ const ManageCollections = () => {
           onClose={() => setEditCollection(null)}
           onUpdated={() => {
             setEditCollection(null);
-            // FIX: refetch so the list updates after edit
-            refetchCollections();
+            clearShopSessionCache();
+            queryClient.invalidateQueries({ queryKey: ["admin", "collections"] });
           }}
         />
       )}

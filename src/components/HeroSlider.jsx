@@ -174,7 +174,7 @@ const DEFAULT_GLOBAL_SETTINGS = {
   autoplaySpeed: 5500,
 };
 
-export default function HeroSlider({ initialSlides = [] }) {
+export default function HeroSlider({ initialSlides = [], initialSettings = null }) {
   // Initialize state immediately with formatted server data or fallback defaults (0ms loader delay)
   const [slides, setSlides] = useState(() => {
     const formatted = formatSlides(initialSlides);
@@ -182,15 +182,27 @@ export default function HeroSlider({ initialSlides = [] }) {
   });
 
   const [sliderSettings, setSliderSettings] = useState(() => {
+    const base = {
+      ...DEFAULT_GLOBAL_SETTINGS,
+      ...(initialSettings && typeof initialSettings === "object"
+        ? {
+            imageSize: initialSettings.imageSize || "cover",
+            sliderHeight: initialSettings.sliderHeight || "medium",
+            textSize: initialSettings.textSize || "medium",
+            autoplaySpeed: Number(initialSettings.autoplaySpeed) || 5500,
+          }
+        : {}),
+    };
+
     if (typeof window !== "undefined") {
       try {
         const local = localStorage.getItem("techx_global_slider_settings");
         if (local) {
-          return { ...DEFAULT_GLOBAL_SETTINGS, ...JSON.parse(local) };
+          return { ...base, ...JSON.parse(local) };
         }
       } catch (e) {}
     }
-    return DEFAULT_GLOBAL_SETTINGS;
+    return base;
   });
 
   const [current, setCurrent] = useState(0);
@@ -221,64 +233,59 @@ export default function HeroSlider({ initialSlides = [] }) {
     return () => window.removeEventListener("techx_slider_settings_updated", handleSettingsUpdated);
   }, []);
 
-  // Background silent revalidation using sessionStorage cache + SWR
+  // Background silent revalidation only when SSR data is missing or cache is older than 60s
   useEffect(() => {
-    const CACHE_KEY = "techx_hero_sliders_v2";
+    const CACHE_KEY = "techx_hero_sliders_v3";
+    const CACHE_TTL_MS = 60 * 1000;
 
-    // 1. Check local session storage first
-    try {
-      const cached = sessionStorage.getItem(CACHE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        const formatted = formatSlides(parsed);
-        if (formatted.length > 0) {
-          setSlides(formatted);
-        }
-      }
-    } catch (e) {
-      // Ignore sessionStorage issues
+    if (Array.isArray(initialSlides) && initialSlides.length > 0) {
+      try {
+        sessionStorage.setItem(
+          CACHE_KEY,
+          JSON.stringify({ data: initialSlides, ts: Date.now() })
+        );
+      } catch {}
+      if (initialSettings) return;
     }
 
-    // 2. Fetch latest slides in background
-    fetch(`${API}/hero-sliders?status=active`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data) => {
-        const formatted = formatSlides(data);
+    try {
+      const raw = sessionStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.data && Date.now() - (parsed.ts || 0) < CACHE_TTL_MS) {
+          const formatted = formatSlides(parsed.data);
+          if (formatted.length > 0) setSlides(formatted);
+          return;
+        }
+      }
+    } catch {}
+
+    Promise.all([
+      fetch(`${API}/hero-sliders?status=active`).then((r) => (r.ok ? r.json() : [])),
+      fetch(`${API}/hero-sliders/settings`).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([slidesData, settingsData]) => {
+        const formatted = formatSlides(slidesData);
         if (formatted.length > 0) {
           setSlides(formatted);
           try {
-            sessionStorage.setItem(CACHE_KEY, JSON.stringify(data));
-          } catch (e) {}
+            sessionStorage.setItem(
+              CACHE_KEY,
+              JSON.stringify({ data: slidesData, ts: Date.now() })
+            );
+          } catch {}
         }
-      })
-      .catch(() => {});
-
-    // 3. Fetch global slider settings (if API is active/deployed)
-    fetch(`${API}/hero-sliders/settings`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data && typeof data === "object" && !data.message) {
+        if (settingsData && typeof settingsData === "object" && !settingsData.message) {
           setSliderSettings({
-            imageSize: data.imageSize || "cover",
-            sliderHeight: data.sliderHeight || "medium",
-            textSize: data.textSize || "medium",
-            autoplaySpeed: Number(data.autoplaySpeed) || 5500,
+            imageSize: settingsData.imageSize || "cover",
+            sliderHeight: settingsData.sliderHeight || "medium",
+            textSize: settingsData.textSize || "medium",
+            autoplaySpeed: Number(settingsData.autoplaySpeed) || 5500,
           });
         }
       })
       .catch(() => {});
-  }, []);
-
-  // Pre-warm / preload all slide images in browser cache for instantaneous transitions
-  useEffect(() => {
-    if (typeof window === "undefined" || slides.length <= 1) return;
-    slides.forEach((slide) => {
-      if (slide.image) {
-        const img = new window.Image();
-        img.src = slide.image;
-      }
-    });
-  }, [slides]);
+  }, [initialSlides, initialSettings]);
 
   const go = useCallback((next) => {
     setCurrent(next);

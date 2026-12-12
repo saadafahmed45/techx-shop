@@ -27,11 +27,13 @@ import {
 
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAdminCollections, clearShopSessionCache } from "@/lib/admin-hooks";
 import ShopifyRichTextEditor from "@/components/ShopifyRichTextEditor";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:5000";
+  "https://techx-server-tau.vercel.app";
 
 // =========================================
 // FEATURE OPTIONS
@@ -247,7 +249,8 @@ const DraggableImageList = ({ previews, onReorder, onRemove }) => {
 };
 
 const AddProducts = () => {
-  const [collections, setCollections] = useState([]);
+  const queryClient = useQueryClient();
+  const { data: collections = [] } = useAdminCollections();
   const [selectedCollections, setSelectedCollections] = useState([]);
   const [selectedFeatures, setSelectedFeatures] = useState([]);
   const [searchCollection, setSearchCollection] = useState("");
@@ -295,20 +298,7 @@ const AddProducts = () => {
     }
   }, [fields.title, slugEdited]);
 
-  // =========================================
-  // FETCH COLLECTIONS
-  // =========================================
-
-  useEffect(() => {
-    fetch(`${API}/collections?limit=200`)
-      .then((r) => r.json())
-      .then((d) => {
-        // API returns { data: [...], pagination: {...} } — extract the array
-        const list = Array.isArray(d) ? d : (Array.isArray(d?.data) ? d.data : []);
-        setCollections(list);
-      })
-      .catch(() => toast.error("Failed to load collections"));
-  }, []);
+  // Auto-fetched via React Query useAdminCollections() with shared cache
 
   // =========================================
   // INPUT CHANGE
@@ -424,6 +414,9 @@ const AddProducts = () => {
       if (!res.ok) {
         throw new Error(data.message || "Failed to create product");
       }
+
+      clearShopSessionCache();
+      queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
 
       // RESET
       setFields({

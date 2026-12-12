@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search, X, SlidersHorizontal, ArrowUpDown } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
+import { useShopData } from "@/context/ShopDataContext";
 import { trackSearch } from "@/lib/metaPixel";
 
 function useDebounce(value, delay = 300) {
@@ -16,40 +17,21 @@ function useDebounce(value, delay = 300) {
   return debounced;
 }
 
-function SearchParamsReader({ onQuery }) {
-  const searchParams = useSearchParams();
-  const initialized = useRef(false);
-  useEffect(() => {
-    if (!initialized.current) {
-      initialized.current = true;
-      onQuery(searchParams.get("q") || "");
-    }
-  }, [searchParams, onQuery]);
-  return null;
-}
-
-function SearchParamsWriter({ query }) {
-  const router = useRouter();
-
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    const newUrl = params.toString() ? `/search?${params.toString()}` : "/search";
-    router.replace(newUrl, { scroll: false });
-  }, [query, router]);
-
-  return null;
-}
-
-function useSearchProducts(query) {
+function useSearchProducts(query, cachedProducts = []) {
   const debouncedQuery = useDebounce(query, 300);
+  const trimmed = debouncedQuery.trim();
+  const hasCached = Array.isArray(cachedProducts) && cachedProducts.length > 0;
+
   return useQuery({
-    queryKey: ["search", debouncedQuery],
+    queryKey: ["search", trimmed],
     queryFn: async () => {
+      if (!trimmed && hasCached) {
+        return cachedProducts.filter((p) => p && p.status === "active");
+      }
       const params = new URLSearchParams();
-      if (debouncedQuery.trim()) {
-        params.set("q", debouncedQuery.trim());
-        trackSearch(debouncedQuery.trim());
+      if (trimmed) {
+        params.set("q", trimmed);
+        trackSearch(trimmed);
       }
       const url = `/api/search${params.toString() ? "?" + params.toString() : ""}`;
       const res = await fetch(url);
@@ -57,16 +39,52 @@ function useSearchProducts(query) {
       const data = await res.json();
       return data.results || [];
     },
+    initialData: () => {
+      if (!hasCached) return undefined;
+      const active = cachedProducts.filter((p) => p && p.status === "active");
+      if (!trimmed) return active;
+      const lower = trimmed.toLowerCase();
+      return active.filter(
+        (p) =>
+          p.title?.toLowerCase().includes(lower) ||
+          p.vendor?.toLowerCase().includes(lower) ||
+          p.productType?.toLowerCase().includes(lower)
+      );
+    },
     staleTime: 60_000,
   });
 }
 
 function SearchContent() {
-  const [query, setQuery] = useState("");
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { products: cachedProducts } = useShopData();
+
+  const urlQuery = searchParams.get("q") || "";
+  const [query, setQuery] = useState(urlQuery);
   const [sortBy, setSortBy] = useState("default");
   const [selectedType, setSelectedType] = useState("all");
+  const isFirstRender = useRef(true);
 
-  const { data: products = [], isLoading } = useSearchProducts(query);
+  useEffect(() => {
+    setQuery(urlQuery);
+  }, [urlQuery]);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("q", query.trim());
+      const newUrl = params.toString() ? `/search?${params.toString()}` : "/search";
+      router.replace(newUrl, { scroll: false });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query, router]);
+
+  const { data: products = [], isLoading } = useSearchProducts(query, cachedProducts);
   const inputRef = useRef(null);
 
   const productTypes = useMemo(() => {
@@ -86,11 +104,6 @@ function SearchContent() {
 
   return (
     <div className="bg-white min-h-[75vh] py-10 sm:py-14">
-      <Suspense fallback={null}>
-        <SearchParamsReader onQuery={setQuery} />
-        <SearchParamsWriter query={query} />
-      </Suspense>
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Search Header */}
         <div className="max-w-2xl mx-auto text-center space-y-4 mb-10">

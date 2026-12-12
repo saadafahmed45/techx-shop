@@ -1,11 +1,18 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API =
+  process.env.NEXT_PUBLIC_API_URL || "https://techx-server-tau.vercel.app";
 
 async function fetchJSON(url, options = {}) {
   const res = await fetch(url, {
     credentials: "include",
     cache: "no-store",
+    signal: options.signal || AbortSignal.timeout(15000),
     ...options,
   });
   if (!res.ok) {
@@ -62,12 +69,21 @@ export function useAdminUsers() {
   });
 }
 
+export function clearShopSessionCache() {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem("shopdata_products_v2");
+    sessionStorage.removeItem("shopdata_collections_v2");
+  } catch {}
+}
+
 export function useDeleteProduct() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id) =>
       fetchJSON(`${API}/products/${id}`, { method: "DELETE" }),
     onSuccess: () => {
+      clearShopSessionCache();
       queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
     },
   });
@@ -98,6 +114,7 @@ export function useDeleteCollection() {
         queryClient.setQueryData(["admin", "collections"], context.previous);
     },
     onSettled: () => {
+      clearShopSessionCache();
       queryClient.invalidateQueries({ queryKey: ["admin", "collections"] });
     },
   });
@@ -176,7 +193,8 @@ export function useAdminParcels(params = {}) {
     queryKey: ["admin", "parcels", queryStr],
     queryFn: () =>
       fetchJSON(`${API}/api/steadfast/parcels${queryStr ? `?${queryStr}` : ""}`),
-    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 }
 

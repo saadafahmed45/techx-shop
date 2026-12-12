@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAdminUsers } from "@/lib/admin-hooks";
 import {
   Search,
   Edit2,
@@ -25,7 +27,6 @@ import {
 import Swal from "sweetalert2";
 import { useCart } from "@/context/CartContext";
 import {
-  getUsers,
   createUser,
   updateUser,
   deleteUser,
@@ -77,9 +78,13 @@ const UserAvatar = ({ src, name, className }) => {
 // ─── Main Manage Users (Customers) Page ───────────────────────────────────────
 export default function UserManagementPage() {
   const { user: currentUser } = useCart();
+  const queryClient = useQueryClient();
 
-  const [allAccounts, setAllAccounts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: allAccounts = [],
+    isLoading: loading,
+    refetch,
+  } = useAdminUsers();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -96,22 +101,10 @@ export default function UserManagementPage() {
   const [formPhoto, setFormPhoto] = useState("");
   const [submitLoading, setSubmitLoading] = useState(false);
 
-  // Fetch Users
-  const fetchUsers = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await getUsers({ limit: 1000 });
-      setAllAccounts(Array.isArray(data.data) ? data.data : []);
-    } catch {
-      Swal.fire({ icon: "error", title: "Failed to fetch users" });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+  const fetchUsers = () => {
+    queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+    return refetch();
+  };
 
   // Separate Users (Customers) vs Admins
   const customerUsers = useMemo(() => {

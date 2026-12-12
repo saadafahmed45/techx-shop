@@ -8,7 +8,8 @@ import {
   CartesianGrid, Tooltip, XAxis, YAxis, Legend,
 } from "recharts";
 import {
-  useAdminProducts, useAdminCollections, useAdminOrders, useAdminUsers,
+  useAdminProducts,
+  useAdminOrders,
 } from "@/lib/admin-hooks";
 import { useCart } from "@/context/CartContext";
 import Link from "next/link";
@@ -90,11 +91,9 @@ function ChartTooltip({ active, payload, label }) {
 export default function AdminPage() {
   const { user }                                     = useCart();
   const { data: products    = [], isLoading: pl }    = useAdminProducts();
-  const { data: collections = [], isLoading: cl }    = useAdminCollections();
   const { data: orders      = [], isLoading: ol }    = useAdminOrders();
-  const { data: users       = [], isLoading: ul }    = useAdminUsers();
 
-  const loading = pl || cl || ol || ul;
+  const loading = pl || ol;
 
   const totalRevenue    = orders
     .filter((o) => o.status?.toLowerCase() === "delivered")

@@ -24,10 +24,24 @@ const SORT_OPTIONS = [
 
 const PER_PAGE = 12;
 
-function ProductsContent() {
+function ProductsContent({ initialProducts = [], initialCollections = [] }) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { products: allProducts, collections, loading } = useShopData();
+  const {
+    products: contextProducts,
+    collections: contextCollections,
+    loading,
+  } = useShopData();
+
+  const allProducts =
+    contextProducts && contextProducts.length > 0
+      ? contextProducts
+      : initialProducts;
+  const collections =
+    contextCollections && contextCollections.length > 0
+      ? contextCollections
+      : initialCollections;
+  const showSkeleton = loading && (!allProducts || allProducts.length === 0);
 
   const categoryParam = searchParams.get("category") || "all";
   const [selectedCategory, setSelectedCategory] = useState(categoryParam);
@@ -272,7 +286,7 @@ function ProductsContent() {
 
           {/* MAIN PRODUCT GRID (9 cols) */}
           <main className="md:col-span-9 space-y-8">
-            {loading ? (
+            {showSkeleton ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
@@ -441,7 +455,10 @@ function ProductsContent() {
   );
 }
 
-export default function ProductCatalogClient() {
+export default function ProductCatalogClient({
+  initialProducts = [],
+  initialCollections = [],
+}) {
   return (
     <Suspense
       fallback={
@@ -450,7 +467,10 @@ export default function ProductCatalogClient() {
         </div>
       }
     >
-      <ProductsContent />
+      <ProductsContent
+        initialProducts={initialProducts}
+        initialCollections={initialCollections}
+      />
     </Suspense>
   );
 }

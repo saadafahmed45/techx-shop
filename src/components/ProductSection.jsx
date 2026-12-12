@@ -37,12 +37,18 @@ export default function ProductSection({
   viewAllLink = "/product",
   viewAllText,
   isNewArrivals = false,
+  initialProducts = [],
 }) {
-  const { products: allProducts, loading } = useShopData();
+  const { products: contextProducts, loading } = useShopData();
   const swiperRef = useRef(null);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isBeginning, setIsBeginning] = useState(true);
   const [isEnd, setIsEnd] = useState(false);
+
+  const allProducts =
+    contextProducts && contextProducts.length > 0
+      ? contextProducts
+      : initialProducts;
 
   const realProducts = (allProducts || []).filter((p) => p && p.status === "active");
 
@@ -53,6 +59,8 @@ export default function ProductSection({
   const fallbackList = isNewArrivals || title.toLowerCase().includes("arrival")
     ? NEW_ARRIVALS_FALLBACKS
     : FEATURED_FALLBACKS;
+
+  const showSkeleton = loading && (!allProducts || allProducts.length === 0);
 
   const displayProducts =
     filtered.length >= 4 ? filtered
@@ -132,7 +140,7 @@ export default function ProductSection({
         </div>
 
         {/* Carousel Slider */}
-        {loading ? (
+        {showSkeleton ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="aspect-4/5 bg-neutral-100 animate-pulse rounded-xs" />

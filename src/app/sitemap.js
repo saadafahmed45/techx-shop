@@ -49,8 +49,9 @@ export default async function sitemap() {
   // Dynamic Collection routes from backend API
   let collectionEntries = [];
   try {
-    const res = await fetch(`${API}/collections`, {
+    const res = await fetch(`${API}/collections?limit=200`, {
       next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(10000),
     });
     if (res.ok) {
       const data = await res.json();
@@ -74,19 +75,22 @@ export default async function sitemap() {
   // Dynamic Product routes from backend API
   let productEntries = [];
   try {
-    const res = await fetch(`${API}/products`, {
+    const res = await fetch(`${API}/products?status=active&limit=500`, {
       next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(10000),
     });
     if (res.ok) {
       const data = await res.json();
       const products = Array.isArray(data)
         ? data
+        : Array.isArray(data?.data)
+        ? data.data
         : Array.isArray(data?.products)
         ? data.products
         : [];
 
       productEntries = products.map((product) => ({
-        url: `${SITE_URL}/product/${product._id}`,
+        url: `${SITE_URL}/product/${product.slug || product._id}`,
         lastModified: product.updatedAt ? new Date(product.updatedAt).toISOString() : currentDate,
         changeFrequency: "weekly",
         priority: 0.8,

@@ -6,14 +6,23 @@ import Link from "next/link";
 import { ArrowRight, LayoutGrid, Package } from "lucide-react";
 import { useShopData } from "@/context/ShopDataContext";
 
-export default function CategoryGrid({ initialCollections = [] }) {
-  const { collections: contextCollections, products, loading } = useShopData();
+export default function CategoryGrid({
+  initialCollections = [],
+  initialProducts = [],
+}) {
+  const { collections: contextCollections, products: contextProducts, loading } =
+    useShopData();
 
-  // Prefer context collections if loaded, otherwise use SSR initialCollections
+  // Prefer context data if loaded, otherwise use SSR initial data (0ms flash)
   const activeCollections =
     contextCollections && contextCollections.length > 0
       ? contextCollections
       : initialCollections;
+
+  const products =
+    contextProducts && contextProducts.length > 0
+      ? contextProducts
+      : initialProducts;
 
   // Calculate product count for each collection
   const getProductCount = (collection) => {

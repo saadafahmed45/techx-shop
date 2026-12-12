@@ -15,20 +15,23 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAdminProducts, clearShopSessionCache } from "@/lib/admin-hooks";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API =
+  process.env.NEXT_PUBLIC_API_URL || "https://techx-server-tau.vercel.app";
 
 const AddCollection = () => {
+  const queryClient = useQueryClient();
+  const { data: products = [], isLoading: loading } = useAdminProducts();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [description, setDescription] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
-  const [products, setProducts] = useState([]);
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [dragging, setDragging] = useState(false);
 
@@ -46,25 +49,6 @@ const AddCollection = () => {
   useEffect(() => {
     if (!slugEdited) setSlug(generateSlug(name));
   }, [name, slugEdited]);
-
-  // ==========================================
-  // FETCH PRODUCTS
-  // FIX: API returns {data:[],pagination:{}} — not a plain array
-  // ==========================================
-  useEffect(() => {
-    fetch(`${API}/products?limit=200`)
-      .then((r) => r.json())
-      .then((d) => {
-        const list = Array.isArray(d)
-          ? d
-          : Array.isArray(d && d.data)
-          ? d.data
-          : [];
-        setProducts(list);
-      })
-      .catch(() => toast.error("Failed to load products"))
-      .finally(() => setLoading(false));
-  }, []);
 
   const filteredProducts = useMemo(
     () =>
@@ -128,6 +112,10 @@ const AddCollection = () => {
       const data = await res.json();
       if (!res.ok)
         throw new Error(data.message || "Failed to create collection");
+
+      clearShopSessionCache();
+      queryClient.invalidateQueries({ queryKey: ["admin", "collections"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
 
       // Reset all fields
       setName("");

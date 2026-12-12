@@ -6,16 +6,35 @@ import { ArrowRight } from "lucide-react";
 import { useShopData } from "@/context/ShopDataContext";
 import ProductCard from "@/components/ProductCard";
 
-export default function ProductsFilterTabs() {
-  const { products, collections, loading } = useShopData();
+export default function ProductsFilterTabs({
+  initialProducts = [],
+  initialCollections = [],
+}) {
+  const {
+    products: contextProducts,
+    collections: contextCollections,
+    loading,
+  } = useShopData();
   const [activeCollection, setActiveCollection] = useState("All");
+
+  const products =
+    contextProducts && contextProducts.length > 0
+      ? contextProducts
+      : initialProducts;
+  const collections =
+    contextCollections && contextCollections.length > 0
+      ? contextCollections
+      : initialCollections;
+
+  const showSkeleton = loading && (!products || products.length === 0);
 
   const filteredProducts = useMemo(() => {
     if (!products || products.length === 0) return [];
-    let list =
+    const activeOnly = products.filter((p) => p && p.status === "active");
+    const list =
       activeCollection === "All"
-        ? products
-        : products.filter((product) =>
+        ? activeOnly
+        : activeOnly.filter((product) =>
             product.collections?.some((col) => col.name === activeCollection),
           );
 
@@ -69,7 +88,7 @@ export default function ProductsFilterTabs() {
         </div>
 
         {/* Product Grid */}
-        {loading ? (
+        {showSkeleton ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
             {Array.from({ length: 4 }).map((_, i) => (
               <div

@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 
-const API = process.env.NEXT_PUBLIC_API_URL;
+const API =
+  process.env.NEXT_PUBLIC_API_URL || "https://techx-server-tau.vercel.app";
 
 const DIVISIONS_DISTRICTS = {
   Dhaka: [

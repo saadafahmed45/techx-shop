@@ -140,10 +140,12 @@ export default function CartDrawer() {
 
                     {/* Controls */}
                     <div className="flex items-center justify-between mt-2">
-                      <div className="flex items-center border border-neutral-200 rounded-md bg-neutral-50 px-1.5 h-6">
+                      <div className="flex items-center border border-neutral-200 rounded-md bg-white px-1.5 h-6">
                         <button
-                          onClick={() => updateQuantity(item._id, item.quantity - 1)}
-                          className="text-neutral-500 hover:text-neutral-900 p-0.5 cursor-pointer"
+                          type="button"
+                          onClick={() => decreaseQuantity(item._id)}
+                          disabled={item.quantity <= 1}
+                          className="text-neutral-500 hover:text-neutral-900 disabled:opacity-30 p-0.5 cursor-pointer"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="w-3 h-3" />
@@ -152,7 +154,8 @@ export default function CartDrawer() {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateQuantity(item._id, item.quantity + 1)}
+                          type="button"
+                          onClick={() => increaseQuantity(item._id)}
                           className="text-neutral-500 hover:text-neutral-900 p-0.5 cursor-pointer"
                           aria-label="Increase quantity"
                         >

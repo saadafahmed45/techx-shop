@@ -1,20 +1,22 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import ProductDetailClient from "./ProductDetailClient";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://techx-server-tau.vercel.app";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://techx-shop.vercel.app";
 
-async function getProduct(id) {
+const getProduct = cache(async function getProduct(id) {
   try {
     const res = await fetch(`${API}/products/${id}`, {
       next: { revalidate: 60 },
+      signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) return null;
     return res.json();
   } catch {
     return null;
   }
-}
+});
 
 export async function generateMetadata({ params }) {
   const { id } = await params;

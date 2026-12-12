@@ -58,14 +58,15 @@ const generateInvoice = async (order) => {
     Pending: [100, 116, 139],
     Cancelled: [239, 68, 68],
   };
-  const [r, g, b] = statusColors[order.status] || [100, 116, 139];
+  const orderStatus = String(order?.status || "Pending");
+  const [r, g, b] = statusColors[orderStatus] || [100, 116, 139];
 
   doc.setFillColor(r, g, b);
   doc.roundedRect(pageWidth - 52, 58, 42, 10, 3, 3, "F");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.setTextColor(255, 255, 255);
-  doc.text(order.status.toUpperCase(), pageWidth - 31, 65, { align: "center" });
+  doc.text(orderStatus.toUpperCase(), pageWidth - 31, 65, { align: "center" });
 
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(15, 72, 85, 58, 4, 4, "F");
@@ -81,14 +82,17 @@ const generateInvoice = async (order) => {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
-  doc.text(order.customerName, 22, 92);
+  doc.text(String(order?.customerName || "Customer"), 22, 92);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
-  doc.text(order.email, 22, 101);
-  doc.text(order.phone, 22, 110);
-  const addressLines = doc.splitTextToSize(order.address, 72);
+  doc.text(String(order?.email || "N/A"), 22, 101);
+  doc.text(String(order?.phone || "N/A"), 22, 110);
+  const addressLines = doc.splitTextToSize(
+    String(order?.address || "No delivery address"),
+    72
+  );
   doc.text(addressLines, 22, 119);
 
   doc.setFillColor(255, 255, 255);
@@ -107,14 +111,19 @@ const generateInvoice = async (order) => {
   doc.text("Method", 117, 94);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(15, 23, 42);
-  doc.text(order.paymentMethod || "COD", 117, 103);
+  doc.text(String(order?.paymentMethod || "COD"), 117, 103);
 
   doc.setFont("helvetica", "bold");
   doc.setTextColor(100, 116, 139);
-  doc.text("Order Status", 117, 115);
+  doc.text(order?.courier?.consignmentId ? "Courier (Steadfast)" : "Order Status", 117, 115);
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(r, g, b);
-  doc.text(order.status, 117, 124);
+  if (order?.courier?.consignmentId) {
+    doc.setTextColor(79, 70, 229);
+    doc.text(`CID: ${order.courier.consignmentId}`, 117, 124);
+  } else {
+    doc.setTextColor(r, g, b);
+    doc.text(orderStatus, 117, 124);
+  }
 
   const tableTop = 145;
   doc.setFillColor(79, 70, 229);
@@ -130,7 +139,7 @@ const generateInvoice = async (order) => {
   doc.text("Subtotal",        pageWidth - 18,  tableTop + 8, { align: "right" });
 
   let y = tableTop + 18;
-  order.products.forEach((item, index) => {
+  (Array.isArray(order?.products) ? order.products : []).forEach((item, index) => {
     const rowBg = index % 2 === 0 ? [248, 250, 252] : [255, 255, 255];
     doc.setFillColor(...rowBg);
     doc.rect(15, y - 7, pageWidth - 30, 14, "F");
@@ -143,17 +152,19 @@ const generateInvoice = async (order) => {
     doc.setTextColor(79, 70, 229);
     doc.text(`${index + 1}`, 22, y + 1);
 
-    const titleLines = doc.splitTextToSize(item.title, 95);
+    const titleLines = doc.splitTextToSize(String(item.title || "Product"), 95);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(15, 23, 42);
-    doc.text(titleLines[0], 32, y + 1);
+    doc.text(titleLines[0] || "Product", 32, y + 1);
 
+    const qty = Number(item.quantity) || 1;
+    const price = Number(item.price) || 0;
     doc.setTextColor(71, 85, 105);
-    doc.text(`${item.quantity}`,                      140,            y + 1, { align: "center" });
-    doc.text(`TK ${item.price}`,                      162,            y + 1, { align: "center" });
+    doc.text(`${qty}`,                                140,            y + 1, { align: "center" });
+    doc.text(`TK ${price.toLocaleString()}`,          162,            y + 1, { align: "center" });
     doc.setFont("helvetica", "bold");
     doc.setTextColor(15, 23, 42);
-    doc.text(`TK ${item.price * item.quantity}`,      pageWidth - 18, y + 1, { align: "right" });
+    doc.text(`TK ${(price * qty).toLocaleString()}`,  pageWidth - 18, y + 1, { align: "right" });
     y += 14;
   });
 
@@ -171,7 +182,7 @@ const generateInvoice = async (order) => {
   doc.text("TOTAL", pageWidth - 73, y + 1);
   doc.setFontSize(14);
   doc.setTextColor(255, 255, 255);
-  doc.text(`TK ${order.totalPrice}`, pageWidth - 18, y + 1, { align: "right" });
+  doc.text(`TK ${Number(order?.totalPrice || 0).toLocaleString()}`, pageWidth - 18, y + 1, { align: "right" });
 
   const footerY = pageHeight - 22;
   doc.setFillColor(248, 250, 252);
@@ -396,6 +407,25 @@ export default function TrackOrderPage() {
               </div>
 
               <div className="border-t border-gray-100" />
+
+              {order.courier?.consignmentId && (
+                <div className="rounded-xl bg-indigo-50/60 border border-indigo-100 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                      Courier Dispatch (Steadfast)
+                    </p>
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Tracking Code:{" "}
+                      <span className="font-mono font-bold text-gray-900">
+                        {order.courier.trackingCode || order.courier.consignmentId}
+                      </span>
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-indigo-200 text-xs font-semibold text-indigo-700 capitalize">
+                    {String(order.courier.deliveryStatus || "In Review").replace(/_/g, " ")}
+                  </span>
+                </div>
+              )}
 
               {order.products?.length > 0 && (
                 <div>

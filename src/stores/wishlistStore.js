@@ -2,14 +2,20 @@ import { create } from "zustand";
 
 export const useWishlistStore = create((set, get) => ({
   items: [],
-  
+  hydrated: false,
+
   hydrate: () => {
+    if (get().hydrated) return;
     try {
       const stored = localStorage.getItem("techx_wishlist");
       if (stored) {
-        set({ items: JSON.parse(stored) });
+        set({ items: JSON.parse(stored), hydrated: true });
+      } else {
+        set({ hydrated: true });
       }
-    } catch {}
+    } catch {
+      set({ hydrated: true });
+    }
   },
 
   toggleWishlist: (product) => {

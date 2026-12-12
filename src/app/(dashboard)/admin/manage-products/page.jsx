@@ -29,6 +29,7 @@ import {
   useAdminProducts,
   useAdminCollections,
   useDeleteProduct,
+  clearShopSessionCache,
 } from "@/lib/admin-hooks";
 
 const FEATURE_OPTIONS = [
@@ -560,8 +561,8 @@ export default function ManageProducts() {
                 return old;
               });
             }
+            clearShopSessionCache();
             queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
-            refetchProducts();
             setSelectedProduct(null);
             setEditModal(false);
             Swal.fire({

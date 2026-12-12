@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   Truck,
@@ -47,22 +47,30 @@ const STATUS_FILTER_OPTIONS = [
 export default function CourierManagementPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [refreshingId, setRefreshingId] = useState(null);
   const [selectedOrderForModal, setSelectedOrderForModal] = useState(null);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const queryParams = useMemo(
     () => ({
       page,
       limit: 20,
-      search: search.trim(),
+      search: debouncedSearch,
       deliveryStatus: statusFilter,
       startDate,
       endDate,
     }),
-    [page, search, statusFilter, startDate, endDate]
+    [page, debouncedSearch, statusFilter, startDate, endDate]
   );
 
   const { data, isLoading, isFetching, refetch } = useAdminParcels(queryParams);
@@ -93,7 +101,6 @@ export default function CourierManagementPage() {
       setRefreshingId(orderId);
       const res = await refreshStatusMutation.mutateAsync(orderId);
       toast.success(res?.message || "Parcel status refreshed");
-      refetch();
     } catch (err) {
       toast.error(err?.message || "Failed to refresh parcel status");
     } finally {
@@ -564,7 +571,6 @@ export default function CourierManagementPage() {
           order={selectedOrderForModal}
           isOpen={!!selectedOrderForModal}
           onClose={() => setSelectedOrderForModal(null)}
-          onSuccess={() => refetch()}
         />
       )}
     </div>

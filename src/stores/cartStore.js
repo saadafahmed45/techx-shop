@@ -4,12 +4,17 @@ import { trackAddToCart } from "@/lib/metaPixel";
 const useCartStore = create((set, get) => ({
   cart: [],
   isCartOpen: false,
+  hydrated: false,
 
   hydrate: () => {
+    if (get().hydrated) return;
     try {
       const stored = localStorage.getItem("cart");
-      if (stored) set({ cart: JSON.parse(stored) });
-    } catch {}
+      if (stored) set({ cart: JSON.parse(stored), hydrated: true });
+      else set({ hydrated: true });
+    } catch {
+      set({ hydrated: true });
+    }
   },
 
   persist: () => {

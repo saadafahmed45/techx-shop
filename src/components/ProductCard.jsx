@@ -38,6 +38,10 @@ export default function ProductCard({
 
   const [imgSrc, setImgSrc] = useState(initialImg);
 
+  useEffect(() => {
+    setImgSrc(initialImg);
+  }, [initialImg]);
+
   const price = Number(product.price ?? 0);
   const comparePrice =
     product.compareAtPrice ||

@@ -1,4 +1,6 @@
 import ProductCatalogClient from "./ProductCatalogClient";
+import ShopDataHydrator from "@/components/ShopDataHydrator";
+import { fetchShopProducts, fetchShopCollections } from "@/lib/shop-api";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://techx-shop.vercel.app";
 
@@ -26,7 +28,12 @@ export const metadata = {
   },
 };
 
-export default function ProductPage() {
+export default async function ProductPage() {
+  const [products, collections] = await Promise.all([
+    fetchShopProducts(),
+    fetchShopCollections(),
+  ]);
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -59,7 +66,11 @@ export default function ProductPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <ProductCatalogClient />
+      <ShopDataHydrator products={products} collections={collections} />
+      <ProductCatalogClient
+        initialProducts={products}
+        initialCollections={collections}
+      />
     </>
   );
 }

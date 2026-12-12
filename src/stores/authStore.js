@@ -1,33 +1,43 @@
 import { create } from "zustand";
 import api from "@/lib/api";
 
+let activeSessionPromise = null;
+
 const useAuthStore = create((set) => ({
   user: null,
   authLoading: true,
   authError: "",
 
   checkSession: async () => {
-    try {
-      const response = await api.get("/api/auth/me");
-      if (response.data?.success && response.data?.user) {
-        const userData = {
-          uid: response.data.user._id,
-          name: response.data.user.name,
-          email: response.data.user.email,
-          photo: response.data.user.photoURL,
-          role: response.data.user.role,
-          status: response.data.user.status,
-        };
-        set({ user: userData, authLoading: false });
-        localStorage.setItem("user", JSON.stringify(userData));
-      } else {
+    if (activeSessionPromise) return activeSessionPromise;
+
+    activeSessionPromise = (async () => {
+      try {
+        const response = await api.get("/api/auth/me");
+        if (response.data?.success && response.data?.user) {
+          const userData = {
+            uid: response.data.user._id,
+            name: response.data.user.name,
+            email: response.data.user.email,
+            photo: response.data.user.photoURL,
+            role: response.data.user.role,
+            status: response.data.user.status,
+          };
+          set({ user: userData, authLoading: false });
+          localStorage.setItem("user", JSON.stringify(userData));
+        } else {
+          set({ user: null, authLoading: false });
+          localStorage.removeItem("user");
+        }
+      } catch {
         set({ user: null, authLoading: false });
         localStorage.removeItem("user");
+      } finally {
+        activeSessionPromise = null;
       }
-    } catch {
-      set({ user: null, authLoading: false });
-      localStorage.removeItem("user");
-    }
+    })();
+
+    return activeSessionPromise;
   },
 
   setUser: (userData) => {
@@ -94,10 +104,11 @@ const useAuthStore = create((set) => ({
     try {
       set({ authLoading: true });
       await api.post("/api/auth/logout");
+    } catch {
+      // Clear local session state even if network request fails
+    } finally {
       set({ user: null, authLoading: false });
       localStorage.removeItem("user");
-    } catch {
-      set({ authLoading: false });
     }
   },
 

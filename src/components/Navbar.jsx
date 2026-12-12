@@ -86,11 +86,19 @@ export default function Navbar() {
     const q = debouncedQuery.toLowerCase();
     const filtered = (allProducts || [])
       .filter((p) => {
+        if (!p || p.status !== "active") return false;
+        const matchesTags = Array.isArray(p.tags)
+          ? p.tags.some((t) => String(t).toLowerCase().includes(q))
+          : false;
+        const matchesColName = Array.isArray(p.collections)
+          ? p.collections.some((c) => c.name?.toLowerCase().includes(q))
+          : false;
         const matchesQuery =
           p.title?.toLowerCase().includes(q) ||
           p.vendor?.toLowerCase().includes(q) ||
           p.productType?.toLowerCase().includes(q) ||
-          p.description?.toLowerCase().includes(q);
+          matchesTags ||
+          matchesColName;
 
         if (!matchesQuery) return false;
 

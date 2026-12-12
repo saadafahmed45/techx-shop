@@ -2,8 +2,9 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, Layers, Sparkles } from "lucide-react";
+import { fetchShopCollections } from "@/lib/shop-api";
+import ShopDataHydrator from "@/components/ShopDataHydrator";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "https://techx-server-tau.vercel.app";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://techx-shop.vercel.app";
 
 export const metadata = {
@@ -30,21 +31,8 @@ export const metadata = {
   },
 };
 
-async function getCollections() {
-  try {
-    const res = await fetch(`${API}/collections`, {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return [];
-    const json = await res.json();
-    return Array.isArray(json) ? json : json?.data || [];
-  } catch {
-    return [];
-  }
-}
-
 export default async function CollectionsPage() {
-  const collections = await getCollections();
+  const collections = await fetchShopCollections();
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -73,6 +61,7 @@ export default async function CollectionsPage() {
 
   return (
     <div className="bg-white min-h-screen py-10 sm:py-16">
+      <ShopDataHydrator collections={collections} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

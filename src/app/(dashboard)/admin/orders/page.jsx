@@ -130,13 +130,17 @@ const OrdersPage = () => {
       const email = order.email?.toLowerCase() || "";
       const phone = order.phone?.toLowerCase() || "";
       const address = order.address?.toLowerCase() || "";
+      const consignmentId = String(order.courier?.consignmentId || "").toLowerCase();
+      const trackingCode = String(order.courier?.trackingCode || "").toLowerCase();
 
       return (
         orderId.includes(q) ||
         customerName.includes(q) ||
         email.includes(q) ||
         phone.includes(q) ||
-        address.includes(q)
+        address.includes(q) ||
+        consignmentId.includes(q) ||
+        trackingCode.includes(q)
       );
     });
   }, [orders, search, activeFilter]);
@@ -642,7 +646,6 @@ const OrdersPage = () => {
           order={selectedOrderForModal}
           isOpen={!!selectedOrderForModal}
           onClose={() => setSelectedOrderForModal(null)}
-          onSuccess={() => refetch()}
         />
       )}
     </div>
