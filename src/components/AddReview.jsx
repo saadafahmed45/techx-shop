@@ -118,7 +118,7 @@ const AddReview = ({ productId }) => {
       <div className="flex items-center gap-3 mb-5 p-3 bg-stone-50 border border-stone-200 rounded-xl">
         <div className="relative w-9 h-9 rounded-full overflow-hidden bg-indigo-100 shrink-0">
           {user.photo ? (
-            <Image src={user.photo} alt={user.name} fill className="object-cover" />
+            <Image src={user.photo} alt={user.name} fill sizes="36px" className="object-cover" />
           ) : (
             <span className="w-full h-full flex items-center justify-center text-indigo-600 font-bold text-sm">
               {user.name?.[0]?.toUpperCase()}

@@ -123,7 +123,8 @@ export default function HeroModern() {
                   src="/hero-showcase.jpg"
                   alt="Elevate Your Everyday Accessories Showcase"
                   fill
-                  priority
+                  preload
+                  loading="eager"
                   sizes="(max-width: 768px) 100vw, 50vw"
                   className="object-contain rounded-2xl transition-transform duration-700 group-hover:scale-105"
                 />

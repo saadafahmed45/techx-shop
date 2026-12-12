@@ -20,7 +20,7 @@ const DEFAULT_SLIDES = [
     secondaryCta: "Explore More",
     secondaryLink: "/collections",
     image:
-      "https://images.unsplash.com/photo-1695048133142-1a20484d2569?q=80&w=1920&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=1920&auto=format&fit=crop",
   },
   {
     _id: "slide-headphones",
@@ -136,35 +136,44 @@ function mapSlide(s, idx) {
 
 /**
  * Filters and formats slide list, sorted by order ascending.
+ * Keep pure during initial render so SSR HTML and React hydration match 100%.
  */
-function formatSlides(data) {
+function readLocalOrderMap() {
+  try {
+    const savedOrders = localStorage.getItem("techx_slider_order_sequence");
+    if (!savedOrders) return null;
+    const parsedOrders = JSON.parse(savedOrders);
+    if (!Array.isArray(parsedOrders) || parsedOrders.length === 0) return null;
+    return new Map(
+      parsedOrders
+        .filter((item) => item?.id)
+        .map((item, idx) => [item.id, Number(item.order) || idx + 1])
+    );
+  } catch {
+    return null;
+  }
+}
+
+function sortByOrderMap(list, orderMap) {
+  return [...list].sort((a, b) => {
+    const orderA =
+      orderMap && orderMap.has(a._id)
+        ? orderMap.get(a._id)
+        : Number(a.order) || 999;
+    const orderB =
+      orderMap && orderMap.has(b._id)
+        ? orderMap.get(b._id)
+        : Number(b.order) || 999;
+    return orderA - orderB;
+  });
+}
+
+function formatSlides(data, orderMap = null) {
   if (!Array.isArray(data) || data.length === 0) return [];
   const active = data.filter((s) => s.status !== "draft" && s.image);
   if (active.length === 0) return [];
 
-  // Check if custom order sequence is saved locally
-  let orderMap = new Map();
-  if (typeof window !== "undefined") {
-    try {
-      const savedOrders = localStorage.getItem("techx_slider_order_sequence");
-      if (savedOrders) {
-        const parsed = JSON.parse(savedOrders);
-        if (Array.isArray(parsed)) {
-          parsed.forEach((item, idx) => {
-            if (item.id) orderMap.set(item.id, Number(item.order) || idx + 1);
-          });
-        }
-      }
-    } catch (e) {}
-  }
-
-  const sorted = [...active].sort((a, b) => {
-    const orderA = orderMap.has(a._id) ? orderMap.get(a._id) : (Number(a.order) || 999);
-    const orderB = orderMap.has(b._id) ? orderMap.get(b._id) : (Number(b.order) || 999);
-    return orderA - orderB;
-  });
-
-  return sorted.map(mapSlide);
+  return sortByOrderMap(active, orderMap).map(mapSlide);
 }
 
 const DEFAULT_GLOBAL_SETTINGS = {
@@ -175,39 +184,45 @@ const DEFAULT_GLOBAL_SETTINGS = {
 };
 
 export default function HeroSlider({ initialSlides = [], initialSettings = null }) {
-  // Initialize state immediately with formatted server data or fallback defaults (0ms loader delay)
+  // Pure SSR-safe initialization (identical on server and client first render)
   const [slides, setSlides] = useState(() => {
     const formatted = formatSlides(initialSlides);
     return formatted.length > 0 ? formatted : DEFAULT_SLIDES;
   });
 
-  const [sliderSettings, setSliderSettings] = useState(() => {
-    const base = {
-      ...DEFAULT_GLOBAL_SETTINGS,
-      ...(initialSettings && typeof initialSettings === "object"
-        ? {
-            imageSize: initialSettings.imageSize || "cover",
-            sliderHeight: initialSettings.sliderHeight || "medium",
-            textSize: initialSettings.textSize || "medium",
-            autoplaySpeed: Number(initialSettings.autoplaySpeed) || 5500,
-          }
-        : {}),
-    };
-
-    if (typeof window !== "undefined") {
-      try {
-        const local = localStorage.getItem("techx_global_slider_settings");
-        if (local) {
-          return { ...base, ...JSON.parse(local) };
+  const [sliderSettings, setSliderSettings] = useState(() => ({
+    ...DEFAULT_GLOBAL_SETTINGS,
+    ...(initialSettings && typeof initialSettings === "object"
+      ? {
+          imageSize: initialSettings.imageSize || "cover",
+          sliderHeight: initialSettings.sliderHeight || "medium",
+          textSize: initialSettings.textSize || "medium",
+          autoplaySpeed: Number(initialSettings.autoplaySpeed) || 5500,
         }
-      } catch (e) {}
-    }
-    return base;
-  });
+      : {}),
+  }));
 
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef(null);
+
+  // Apply saved localStorage admin preview overrides cleanly AFTER hydration
+  useEffect(() => {
+    try {
+      const localSettings = localStorage.getItem("techx_global_slider_settings");
+      if (localSettings) {
+        const parsed = JSON.parse(localSettings);
+        if (parsed && typeof parsed === "object") {
+          setSliderSettings((prev) => ({ ...prev, ...parsed }));
+        }
+      }
+
+      const orderMap = readLocalOrderMap();
+      if (orderMap && orderMap.size > 0) {
+        setSlides((prev) => sortByOrderMap(prev, orderMap));
+      }
+    } catch {}
+  }, []);
 
   // Listen to live settings changes from admin modal
   useEffect(() => {
@@ -219,13 +234,7 @@ export default function HeroSlider({ initialSlides = [], initialSettings = null 
         const orderMap = new Map(
           e.detail.orderedSlides.map((s, idx) => [s._id, s.order || idx + 1])
         );
-        setSlides((prev) => {
-          return [...prev].sort((a, b) => {
-            const ordA = orderMap.has(a._id) ? orderMap.get(a._id) : (Number(a.order) || 999);
-            const ordB = orderMap.has(b._id) ? orderMap.get(b._id) : (Number(b.order) || 999);
-            return ordA - ordB;
-          });
-        });
+        setSlides((prev) => sortByOrderMap(prev, orderMap));
       }
     };
 
@@ -237,6 +246,7 @@ export default function HeroSlider({ initialSlides = [], initialSettings = null 
   useEffect(() => {
     const CACHE_KEY = "techx_hero_sliders_v3";
     const CACHE_TTL_MS = 60 * 1000;
+    const localOrderMap = readLocalOrderMap();
 
     if (Array.isArray(initialSlides) && initialSlides.length > 0) {
       try {
@@ -253,7 +263,7 @@ export default function HeroSlider({ initialSlides = [], initialSettings = null 
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed?.data && Date.now() - (parsed.ts || 0) < CACHE_TTL_MS) {
-          const formatted = formatSlides(parsed.data);
+          const formatted = formatSlides(parsed.data, localOrderMap);
           if (formatted.length > 0) setSlides(formatted);
           return;
         }
@@ -265,7 +275,7 @@ export default function HeroSlider({ initialSlides = [], initialSettings = null 
       fetch(`${API}/hero-sliders/settings`).then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([slidesData, settingsData]) => {
-        const formatted = formatSlides(slidesData);
+        const formatted = formatSlides(slidesData, localOrderMap);
         if (formatted.length > 0) {
           setSlides(formatted);
           try {
@@ -349,7 +359,8 @@ export default function HeroSlider({ initialSlides = [], initialSettings = null 
                 src={slide.image}
                 alt={slide.title || "TechX Hero Banner"}
                 fill
-                priority={idx === 0}
+                preload={idx === 0}
+                loading={idx === 0 ? "eager" : undefined}
                 fetchPriority={idx === 0 ? "high" : "auto"}
                 sizes="100vw"
                 quality={90}

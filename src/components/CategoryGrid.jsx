@@ -96,6 +96,7 @@ export default function CategoryGrid({
                         src={cat.imageUrl}
                         alt={cat.name}
                         fill
+                        loading={idx < 3 ? "eager" : undefined}
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 220px"
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                         onError={(e) => {

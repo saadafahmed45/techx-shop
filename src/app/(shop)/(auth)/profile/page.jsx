@@ -54,6 +54,7 @@ export default function ProfilePage() {
                   src={user.photo}
                   alt={user.name || "User"}
                   fill
+                  sizes="96px"
                   className="object-cover"
                 />
               ) : (

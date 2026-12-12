@@ -143,6 +143,7 @@ export default function ProductCard({
               src={imgSrc}
               alt={product.title || "Product"}
               fill
+              loading={index < 2 ? "eager" : undefined}
               sizes="(max-width: 640px) 70vw, (max-width: 1024px) 33vw, 25vw"
               className="object-contain transition-transform duration-500 ease-out group-hover:scale-105"
               onError={() => {
@@ -278,6 +279,7 @@ export default function ProductCard({
             src={imgSrc}
             alt={product.title || "Product"}
             fill
+            loading={index < 2 ? "eager" : undefined}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className="object-contain transition-transform duration-500 ease-out group-hover:scale-105"
             onError={() => {
